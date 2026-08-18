@@ -1,0 +1,321 @@
+Option Explicit
+
+Public Function VND(ByVal SoTien As Variant, _
+                    Optional ByVal ThemChuChan As Boolean = True) As String
+
+    Dim So As Variant
+    Dim s As String
+    Dim KetQua As String
+    Dim Am As Boolean
+
+    Dim sKhong As String
+    Dim sDong As String
+    Dim sChan As String
+
+    On Error GoTo Loi
+
+    sKhong = "kh" & UChr(&HF4) & "ng"
+    sDong = UChr(&H111) & UChr(&H1ED3) & "ng"
+    sChan = "ch" & UChr(&H1EB5) & "n"
+
+    If IsError(SoTien) Then
+        VND = ""
+        Exit Function
+    End If
+
+    If Trim$(CStr(SoTien)) = "" Then
+        VND = ""
+        Exit Function
+    End If
+
+    If Not IsNumeric(SoTien) Then
+        VND = ""
+        Exit Function
+    End If
+
+    So = CDec(SoTien)
+
+    If So < 0 Then
+        Am = True
+        So = Abs(So)
+    End If
+
+    ' VND: only read integer part
+    So = Fix(So)
+
+    If So = 0 Then
+
+        KetQua = UCase$(Left$(sKhong, 1)) & _
+                  Mid$(sKhong, 2) & _
+                  " " & sDong
+
+        If ThemChuChan Then
+            KetQua = KetQua & " " & sChan
+        End If
+
+        VND = KetQua
+        Exit Function
+
+    End If
+
+    s = Format$(So, "0")
+
+    KetQua = DocChuoiSo(s)
+
+    If Am Then
+
+        ' Uppercase A with circumflex
+        KetQua = UChr(&HC2) & "m " & KetQua
+
+    Else
+
+        ' First character is ASCII for positive numbers
+        KetQua = UCase$(Left$(KetQua, 1)) & Mid$(KetQua, 2)
+
+    End If
+
+    KetQua = KetQua & " " & sDong
+
+    If ThemChuChan Then
+        KetQua = KetQua & " " & sChan
+    End If
+
+    VND = KetQua
+    Exit Function
+
+Loi:
+    VND = ""
+
+End Function
+
+
+Private Function DocChuoiSo(ByVal s As String) As String
+
+    Dim SoNhom As Long
+    Dim i As Long
+    Dim BatDau As Long
+    Dim Nhom As String
+    Dim GiaTriNhom As Integer
+    Dim KetQua As String
+    Dim CoNhomTruoc As Boolean
+    Dim ViTriDonVi As Long
+    Dim TenDonVi As String
+
+    ' Add leading zeros so length is a multiple of 3
+    Do While Len(s) Mod 3 <> 0
+        s = "0" & s
+    Loop
+
+    SoNhom = Len(s) \ 3
+
+    For i = 1 To SoNhom
+
+        BatDau = (i - 1) * 3 + 1
+        Nhom = Mid$(s, BatDau, 3)
+
+        GiaTriNhom = CInt(Nhom)
+        ViTriDonVi = SoNhom - i
+
+        If GiaTriNhom <> 0 Then
+
+            KetQua = KetQua & " " & _
+                      DocBaSo(GiaTriNhom, CoNhomTruoc)
+
+            TenDonVi = TenNhom(ViTriDonVi)
+
+            If TenDonVi <> "" Then
+                KetQua = KetQua & " " & TenDonVi
+            End If
+
+            CoNhomTruoc = True
+
+        End If
+
+    Next i
+
+    DocChuoiSo = Application.Trim(KetQua)
+
+End Function
+
+
+Private Function DocBaSo(ByVal n As Integer, _
+                         ByVal DocDayDu As Boolean) As String
+
+    Dim ChuSo As Variant
+
+    Dim Tram As Integer
+    Dim Chuc As Integer
+    Dim DonVi As Integer
+
+    Dim KQ As String
+
+    Dim sTram As String
+    Dim sLe As String
+    Dim sMuoi As String
+    Dim sMuoiHangChuc As String
+    Dim sMot As String
+    Dim sTu As String
+    Dim sLam As String
+
+    ChuSo = Array( _
+        "kh" & UChr(&HF4) & "ng", _
+        "m" & UChr(&H1ED9) & "t", _
+        "hai", _
+        "ba", _
+        "b" & UChr(&H1ED1) & "n", _
+        "n" & UChr(&H103) & "m", _
+        "s" & UChr(&HE1) & "u", _
+        "b" & UChr(&H1EA3) & "y", _
+        "t" & UChr(&HE1) & "m", _
+        "ch" & UChr(&HED) & "n" _
+    )
+
+    sTram = "tr" & UChr(&H103) & "m"
+
+    sLe = "l" & UChr(&H1EBB)
+
+    ' muoi = m + u horn + o horn with grave + i
+    sMuoi = "m" & _
+            UChr(&H1B0) & _
+            UChr(&H1EDD) & _
+            "i"
+
+    ' muoi (tens suffix) = m + u horn + o horn + i
+    sMuoiHangChuc = "m" & _
+                    UChr(&H1B0) & _
+                    UChr(&H1A1) & _
+                    "i"
+
+    sMot = "m" & UChr(&H1ED1) & "t"
+
+    sTu = "t" & UChr(&H1B0)
+
+    sLam = "l" & UChr(&H103) & "m"
+
+    Tram = n \ 100
+    Chuc = (n Mod 100) \ 10
+    DonVi = n Mod 10
+
+    ' Hundreds
+    If Tram > 0 Then
+
+        KQ = ChuSo(Tram) & " " & sTram
+
+    ElseIf DocDayDu And (Chuc > 0 Or DonVi > 0) Then
+
+        KQ = ChuSo(0) & " " & sTram
+
+    End If
+
+    ' Tens
+    Select Case Chuc
+
+        Case 0
+
+            If DonVi > 0 And (Tram > 0 Or DocDayDu) Then
+                KQ = KQ & " " & sLe
+            End If
+
+        Case 1
+
+            KQ = KQ & " " & sMuoi
+
+        Case Else
+
+            KQ = KQ & " " & _
+                 ChuSo(Chuc) & _
+                 " " & sMuoiHangChuc
+
+    End Select
+
+    ' Units
+    If DonVi > 0 Then
+
+        Select Case DonVi
+
+            Case 1
+
+                If Chuc > 1 Then
+                    KQ = KQ & " " & sMot
+                Else
+                    KQ = KQ & " " & ChuSo(1)
+                End If
+
+            Case 4
+
+                If Chuc > 1 Then
+                    KQ = KQ & " " & sTu
+                Else
+                    KQ = KQ & " " & ChuSo(4)
+                End If
+
+            Case 5
+
+                If Chuc >= 1 Then
+                    KQ = KQ & " " & sLam
+                Else
+                    KQ = KQ & " " & ChuSo(5)
+                End If
+
+            Case Else
+
+                KQ = KQ & " " & ChuSo(DonVi)
+
+        End Select
+
+    End If
+
+    DocBaSo = Application.Trim(KQ)
+
+End Function
+
+
+Private Function TenNhom(ByVal ViTri As Long) As String
+
+    Dim sNghin As String
+    Dim sTrieu As String
+    Dim sTy As String
+
+    Dim KQ As String
+    Dim SoTy As Long
+    Dim i As Long
+
+    sNghin = "ngh" & UChr(&HEC) & "n"
+
+    sTrieu = "tri" & UChr(&H1EC7) & "u"
+
+    sTy = "t" & UChr(&H1EF7)
+
+    Select Case ViTri Mod 3
+
+        Case 1
+            KQ = sNghin
+
+        Case 2
+            KQ = sTrieu
+
+    End Select
+
+    SoTy = ViTri \ 3
+
+    For i = 1 To SoTy
+
+        If KQ <> "" Then
+            KQ = KQ & " "
+        End If
+
+        KQ = KQ & sTy
+
+    Next i
+
+    TenNhom = KQ
+
+End Function
+
+
+Private Function UChr(ByVal Ma As Long) As String
+
+    UChr = ChrW(Ma)
+
+End Function
+
